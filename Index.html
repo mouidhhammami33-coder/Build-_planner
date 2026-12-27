@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>مخطّط البناء 3D</title>
+  <style>
+    body {
+      font-family: Tahoma, sans-serif;
+      background: #f4f6f8;
+      display: flex;
+      justify-content: center;
+      padding: 30px 15px;
+    }
+    .card {
+      background: white;
+      padding: 24px;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 560px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    h2 { margin-top: 0; color: #1e293b; }
+    h3 { margin: 20px 0 10px; color: #1e293b; font-size: 16px; }
+    label { display: block; margin: 12px 0 6px; font-weight: bold; }
+    input, select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-sizing: border-box;
+      font-family: inherit;
+      background: white;
+    }
+
+    /* الإضافة الجديدة: شريط حالة التحديث التلقائي وصندوق أسعار المواد */
+    #priceStatus {
+      margin-top: 8px;
+      font-size: 12px;
+      color: #475569;
+      background: #f1f5f9;
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    #materialsBox {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #fefce8;
+      border: 1px solid #fde047;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    .materials-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .mat-item {
+      background: white;
+      border: 1px solid #fef08a;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+
+    .extras-row {
+      display: flex;
+      gap: 16px;
+      margin-top: 14px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .extras-row label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      font-weight: normal;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .extras-row input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 16px;
+      padding: 12px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+
+    #result {
+      margin-top: 20px;
+      padding: 14px;
+      background: #eff6ff;
+      border-radius: 8px;
+      line-height: 1.8;
+      display: none;
+    }
+
+    #phasesBox {
+      display: none;
+      margin-top: 14px;
+      padding: 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .phase-row { margin-bottom: 10px; font-size: 13px; }
+    .phase-row:last-child { margin-bottom: 0; }
+    .phase-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .phase-bar-bg {
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .phase-bar-fill { height: 100%; border-radius: 99px; }
+
+    #viewControls {
+      display: none;
+      margin-top: 16px;
+      padding: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .toggle-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .toggle-row button {
+      margin-top: 0;
+      padding: 8px;
+      font-size: 14px;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    .toggle-row button.active { background: #0f172a; color: white; }
+    #rotateControl {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    #rotateControl input[type="range"] { padding: 0; flex: 1; }
+
+    #scene {
+      margin-top: 16px;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      perspective: 900px;
+      padding: 10px 0;
+      transition: padding 0.3s ease;
+    }
+    #scene.is-3d { padding: 55px 0; }
+
+    #planGrid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      border: 3px solid #334155;
+      padding: 8px;
+      background: #e2e8f0;
+      border-radius: 8px;
+      box-sizing: border-box;
+      transform-style: preserve-3d;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    #planGrid.mode-3d {
+      width: 82%;
+      transform: rotateX(55deg) rotateZ(var(--rot, -25deg));
+      box-shadow: 0 28px 36px rgba(15, 23, 42, 0.28);
+    }
+
+    .room {
+      position: relative;
+      padding: 16px 6px;
+      border-radius: 4px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: bold;
+      color: #0f172a;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 60px;
+      transform-style: preserve-3d;
+      transition: transform 0.3s ease;
+    }
+    .room span {
+      font-weight: normal;
+      font-size: 12px;
+      color: #334155;
+      margin-top: 4px;
+    }
+    #planGrid.mode-3d .room { transform: translateZ(26px); }
+
+    .wall {
+      display: none;
+      position: absolute;
+      pointer-events: none;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+    }
+    #planGrid.mode-3d .wall { display: block; }
+    .wall.front {
+      left: 0; right: 0; bottom: 0; height: 26px;
+      transform-origin: bottom;
+      transform: rotateX(-90deg);
+      background: rgba(30, 41, 59, 0.28);
+    }
+    .wall.back {
+      left: 0; right: 0; top: 0; height: 26px;
+      transform-origin: top;
+      transform: rotateX(90deg);
+      background: rgba(30, 41, 59, 0.16);
+    }
+    .wall.left {
+      top: 0; bottom: 0; left: 0; width: 26px;
+      transform-origin: left;
+      transform: rotateY(90deg);
+      background: rgba(30, 41, 59, 0.35);
+    }
+    .wall.right {
+      top: 0; bottom: 0; right: 0; width: 26px;
+      transform-origin: right;
+      transform: rotateY(-90deg);
+      background: rgba(30, 41, 59, 0.20);
+    }
+
+    #actionRow {
+      display: none;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    #actionRow button { margin-top: 0; font-size: 14px; padding: 10px; }
+    .btn-save { background: #16a34a; }
+    .btn-print { background: #475569; }
+
+    #savedSection {
+      margin-top: 22px;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 12px;
+    }
+    .saved-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .saved-item button {
+      width: auto;
+      margin: 0;
+      padding: 5px 10px;
+      font-size: 12px;
+      background: #ef4444;
+    }
+    .empty-msg { color: #64748b; font-size: 13px; margin: 0; }
+
+    @media print {
+      body { background: white; padding: 0; }
+      .card { box-shadow: none; max-width: 100%; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>مخطّط البناء الذكي (2D / 3D)</h2>
+
+    <div class="no-print">
+      <!-- الإضافة الجديدة: اختيار البلد -->
+      <label>البلد (يحدّث العملة وأسعار البناء تلقائيًا):</label>
+      <select id="country" onchange="onCountryChange()">
+        <option value="TN" selected>تونس (د.ت)</option>
+        <option value="DZ">الجزائر (د.ج)</option>
+        <option value="MA">المغرب (د.م)</option>
+        <option value="EG">مصر (ج.م)</option>
+        <option value="SA">السعودية (ر.س)</option>
+        <option value="AE">الإمارات (د.إ)</option>
+        <option value="FR">فرنسا (€)</option>
+        <option value="US">الولايات المتحدة ($)</option>
+      </select>
+      <div id="priceStatus">جاري فحص أحدث أسعار الصرف...</div>
+
+      <div id="materialsBox"></div>
+
+      <label>مساحة الطابق الواحد (م²):</label>
+      <input type="number" id="area" placeholder="مثال: 120">
+
+      <label id="budgetLabel">الميزانية المتوفرة (د.ت):</label>
+      <input type="number" id="budget" placeholder="مثال: 180000">
+
+      <label>عدد الطوابق:</label>
+      <select id="floors">
+        <option value="1">طابق واحد (RDC)</option>
+        <option value="2">طابقان (R+1)</option>
+        <option value="3">3 طوابق (R+2)</option>
+      </select>
+
+      <label>مستوى التشطيب:</label>
+      <select id="finish"></select>
+
+      <div class="extras-row">
+        <label>
+          <input type="checkbox" id="addGarden">
+          حديقة صغيرة (+20 م²)
+        </label>
+        <label>
+          <input type="checkbox" id="addGarage">
+          مرآب سيارة (+18 م²)
+        </label>
+      </div>
+
+      <button onclick="generatePlan()">اقترح لي أفضل Plan</button>
+    </div>
+
+    <div id="result"></div>
+    <div id="phasesBox"></div>
+
+    <div id="viewControls" class="no-print">
+      <div class="toggle-row">
+        <button id="btn2d" class="active" onclick="setView('2d')">عرض 2D</button>
+        <button id="btn3d" onclick="setView('3d')">عرض 3D</button>
+      </div>
+      <div id="rotateControl">
+        <span>تدوير المخطط:</span>
+        <input type="range" id="rotSlider" min="0" max="360" value="335" oninput="rotatePlan(this.value)">
+        <span id="rotValue">335°</span>
+      </div>
+    </div>
+
+    <div id="scene">
+      <div id="planGrid"></div>
+    </div>
+
+    <div id="actionRow" class="no-print">
+      <button class="btn-save" onclick="saveCurrentPlan()">حفظ الخطة ⭐</button>
+      <button class="btn-print" onclick="window.print()">طباعة / PDF</button>
+    </div>
+
+    <div id="savedSection" class="no-print">
+      <h3>خططك المحفوظة للمقارنة</h3>
+      <div id="savedList"></div>
+    </div>
+  </div>
+
+  <script>
+    // بيانات البلدان والعملات ومؤشر تكلفة البناء المرجعي (بالدولار كمقياس أساسي للتحويل)
+    const COUNTRIES = {
+      TN: { name: "تونس", currency: "TND", symbol: "د.ت", costFactor: 0.90, fallbackRate: 3.10 },
+      DZ: { name: "الجزائر", currency: "DZD", symbol: "د.ج", costFactor: 0.85, fallbackRate: 134.0 },
+      MA: { name: "المغرب", currency: "MAD", symbol: "د.م", costFactor: 1.05, fallbackRate: 10.0 },
+      EG: { name: "مصر", currency: "EGP", symbol: "ج.م", costFactor: 0.70, fallbackRate: 49.0 },
+      SA: { name: "السعودية", currency: "SAR", symbol: "ر.س", costFactor: 1.65, fallbackRate: 3.75 },
+      AE: { name: "الإمارات", currency: "AED", symbol: "د.إ", costFactor: 2.10, fallbackRate: 3.67 },
+      FR: { name: "فرنسا", currency: "EUR", symbol: "€", costFactor: 3.80, fallbackRate: 0.92 },
+      US: { name: "الولايات المتحدة", currency: "USD", symbol: "$", costFactor: 4.20, fallbackRate: 1.00 }
+    };
+
+    // الأسعار المرجعية الأساسية بالدولار (تُضرب في معامل البلد وسعر الصرف)
+    const BASE_USD = {
+      finish: { eco: 320, mid: 450, lux: 620 }, // لكل م²
+      garden: 1800,
+      garage: 4500,
+      materials: {
+        cement: 5.5,  // كيس 50 كغ
+        rebar: 780,   // طن حديد
+        brick: 0.25,  // حبة طوب/ياجور
+        sand: 22      // م³ رمل
+      }
+    };
+
+    let liveRates = {}; // يتم ملؤها تلقائيًا من الإنترنت
+    let currentPlan = null;
+
+    // جلب أحدث أسعار الصرف تلقائيًا عبر fetch
+    async function fetchLiveRates() {
+      const statusEl = document.getElementById("priceStatus");
+      try {
+        const res = await fetch("https://open.er-api.com/v6/latest/USD");
+        if (!res.ok) throw new Error("Network error");
+        const data = await res.json();
+        if (data && data.rates) {
+          liveRates = data.rates;
+          statusEl.textContent = "تم تحديث أسعار الصرف تلقائيًا عبر الإنترنت (الأسعار المرجعية للمواد تقريبية).";
+          statusEl.style.background = "#dcfce7";
+          statusEl.style.color = "#166534";
+        }
+      } catch (err) {
+        statusEl.textContent = "وضع غير متصل: يتم استخدام أسعار الصرف المرجعية المحفوظة.";
+        statusEl.style.background = "#fef3c7";
+        statusEl.style.color = "#92400e";
+      }
+      updateCountryPrices();
+    }
+
+    function getCountryData() {
+      const code = document.getElementById("country").value;
+      const info = COUNTRIES[code];
+      const rate = liveRates[info.currency] || info.fallbackRate;
+      const mult = info.costFactor * rate;
+
+      return {
+        ...info,
+        rate,
+        finish: {
+          eco: Math.round(BASE_USD.finish.eco * mult),
+          mid: Math.round(BASE_USD.finish.mid * mult),
+          lux: Math.round(BASE_USD.finish.lux * mult)
+        },
+        gardenCost: Math.round(BASE_USD.garden * mult),
+        garageCost: Math.round(BASE_USD.garage * mult),
+        materials: {
+          cement: (BASE_USD.materials.cement * mult).toFixed(1),
+          rebar: Math.round(BASE_USD.materials.rebar * mult).toLocaleString(),
+          brick: (BASE_USD.materials.brick * mult).toFixed(2),
+          sand: Math.round(BASE_USD.materials.sand * mult).toLocaleString()
+        }
+      };
+    }
+
+    function updateCountryPrices() {
+      const c = getCountryData();
+      const finishSelect = document.getElementById("finish");
+      const prevIdx = finishSelect.selectedIndex >= 0 ? finishSelect.selectedIndex : 1;
+
+      finishSelect.innerHTML = `
+        <option value="${c.finish.eco}">اقتصادي (≈ ${c.finish.eco.toLocaleString()} ${c.symbol}/م²)</option>
+        <option value="${c.finish.mid}">متوسط (≈ ${c.finish.mid.toLocaleString()} ${c.symbol}/م²)</option>
+        <option value="${c.finish.lux}">فاخر (≈ ${c.finish.lux.toLocaleString()} ${c.symbol}/م²)</option>
+      `;
+      finishSelect.selectedIndex = prevIdx;
+
+      document.getElementById("budgetLabel").textContent = `الميزانية المتوفرة (${c.symbol}):`;
+
+      document.getElementById("materialsBox").innerHTML = `
+        <strong>مؤشر تقريبي لأسعار مواد البناء في ${c.name}:</strong>
+        <div class="materials-grid">
+          <div class="mat-item">إسمنت (كيس): ≈ ${c.materials.cement} ${c.symbol}</div>
+          <div class="mat-item">حديد (طن): ≈ ${c.materials.rebar} ${c.symbol}</div>
+          <div class="mat-item">طوب/ياجور (حبة): ≈ ${c.materials.brick} ${c.symbol}</div>
+          <div class="mat-item">رمل (م³): ≈ ${c.materials.sand} ${c.symbol}</div>
+        </div>
+      `;
+
+      // إعادة الحساب تلقائيًا إذا كان المستخدم قد أدخل المساحة والميزانية بالفعل
+      const areaVal = Number(document.getElementById("area").value);
+      const budgetVal = Number(document.getElementById("budget").value);
+      if (areaVal > 0 && budgetVal > 0) {
+        generatePlan();
+      }
+    }
+
+    function onCountryChange() {
+      updateCountryPrices();
+    }
+
+    function generatePlan() {
+      const c = getCountryData();
+      const area = Number(document.getElementById("area").value);
+      const budget = Number(document.getElementById("budget").value);
+      const floors = Number(document.getElementById("floors").value);
+      const finishSelect = document.getElementById("finish");
+      const costPerM2 = Number(finishSelect.value);
+      const finishLabel = finishSelect.options[finishSelect.selectedIndex].text.split(" ")[0];
+      const hasGarden = document.getElementById("addGarden").checked;
+      const hasGarage = document.getElementById("addGarage").checked;
+
+      const resultBox = document.getElementById("result");
+      const phasesBox = document.getElementById("phasesBox");
+      const viewControls = document.getElementById("viewControls");
+      const scene = document.getElementById("scene");
+      const planGrid = document.getElementById("planGrid");
+      const actionRow = document.getElementById("actionRow");
+
+      if (area <= 0 || budget <= 0) {
+        resultBox.style.display = "block";
+        resultBox.innerHTML = "الرجاء إدخال مساحة وميزانية صحيحين.";
+        phasesBox.style.display = "none";
+        viewControls.style.display = "none";
+        scene.style.display = "none";
+        actionRow.style.display = "none";
+        currentPlan = null;
+        return;
+      }
+
+      const gardenCost = hasGarden ? c.gardenCost : 0;
+      const garageCost = hasGarage ? c.garageCost : 0;
+
+      const totalArea = area * floors;
+      const estimatedCost = (totalArea * costPerM2) + gardenCost + garageCost;
+      const diff = budget - estimatedCost;
+
+      let planName = "";
+      let rooms = [];
+
+      if (area < 70) {
+        planName = "S+1";
+        rooms = [
+          { name: "صالة", share: 0.35, color: "#bfdbfe", span: 2 },
+          { name: "مطبخ", share: 0.18, color: "#fde68a", span: 1 },
+          { name: "غرفة نوم", share: 0.30, color: "#bbf7d0", span: 2 },
+          { name: "حمّام", share: 0.10, color: "#fbcfe8", span: 1 }
+        ];
+      } else if (area < 110) {
+        planName = "S+2";
+        rooms = [
+          { name: "صالة", share: 0.30, color: "#bfdbfe", span: 2 },
+          { name: "مطبخ", share: 0.14, color: "#fde68a", span: 1 },
+          { name: "غرفة رئيسية", share: 0.20, color: "#bbf7d0", span: 1 },
+          { name: "غرفة نوم 2", share: 0.16, color: "#a7f3d0", span: 1 },
+          { name: "حمّام", share: 0.08, color: "#fbcfe8", span: 1 }
+        ];
+      } else if (area < 160) {
+        planName = "S+3";
+        rooms = [
+          { name: "صالة كبيرة", share: 0.28, color: "#bfdbfe", span: 2 },
+          { name: "مطبخ", share: 0.12, color: "#fde68a", span: 1 },
+          { name: "غرفة رئيسية", share: 0.16, color: "#bbf7d0", span: 1 },
+          { name: "غرفة نوم 2", share: 0.12, color: "#a7f3d0", span: 1 },
+          { name: "غرفة نوم 3", share: 0.12, color: "#99f6e4", span: 1 },
+          { name: "حمّام رئيسي", share: 0.06, color: "#fbcfe8", span: 1 },
+          { name: "دورة مياه / ممر", share: 0.08, color: "#e2e8f0", span: 2 }
+        ];
+      } else {
+        planName = "توزيع واسع (4 غرف+)";
+        rooms = [
+          { name: "صالة واستقبال", share: 0.26, color: "#bfdbfe", span: 2 },
+          { name: "مطبخ", share: 0.12, color: "#fde68a", span: 1 },
+          { name: "غرفة رئيسية", share: 0.15, color: "#bbf7d0", span: 1 },
+          { name: "غرفة نوم 2", share: 0.11, color: "#a7f3d0", span: 1 },
+          { name: "غرفة نوم 3", share: 0.11, color: "#99f6e4", span: 1 },
+          { name: "غرفة نوم 4", share: 0.10, color: "#c7d2fe", span: 1 },
+          { name: "حمّامان", share: 0.08, color: "#fbcfe8", span: 1 },
+          { name: "ممر / شرفة", share: 0.07, color: "#e2e8f0", span: 1 }
+        ];
+      }
+
+      if (hasGarage) {
+        rooms.push({ name: "مرآب سيارة", fixedArea: 18, color: "#cbd5e1", span: hasGarden ? 1 : 3 });
+      }
+      if (hasGarden) {
+        rooms.push({ name: "حديقة", fixedArea: 20, color: "#86efac", span: hasGarage ? 2 : 3 });
+      }
+
+      let status = "";
+      if (diff >= 0) {
+        status = `الميزانية تكفي ويبقى لك فائض ≈ <strong>${diff.toLocaleString()} ${c.symbol}</strong>.`;
+      } else {
+        const affordableArea = Math.floor(Math.max(0, budget - gardenCost - garageCost) / costPerM2);
+        status = `الميزانية تنقصها ≈ <strong>${Math.abs(diff).toLocaleString()} ${c.symbol}</strong>. يمكنك بناء ≈ <strong>${affordableArea} م²</strong> بهذا التشطيب.`;
+      }
+
+      currentPlan = {
+        country: c.name,
+        symbol: c.symbol,
+        planName,
+        area,
+        floors,
+        totalArea,
+        finishLabel,
+        budget,
+        estimatedCost,
+        diff,
+        extras: [hasGarden ? "حديقة" : "", hasGarage ? "مرآب" : ""].filter(Boolean).join(" + ")
+      };
+
+      resultBox.style.display = "block";
+      resultBox.innerHTML = `
+        <strong>البلد:</strong> ${c.name}<br>
+        <strong>المساحة الإجمالية:</strong> ${totalArea} م² (${floors} طوابق)${currentPlan.extras ? " + " + currentPlan.extras : ""}<br>
+        <strong>التكلفة التقديرية:</strong> ${estimatedCost.toLocaleString()} ${c.symbol}<br>
+        <strong>أفضل توزيع للطابق:</strong> ${planName}<br>
+        <strong>التقييم:</strong> ${status}
+      `;
+
+      const phases = [
+        { name: "الهيكل والعظم (Gros œuvre)", pct: 0.45, color: "#3b82f6" },
+        { name: "الكهرباء والسباكة", pct: 0.15, color: "#0ea5e9" },
+        { name: "التبليط والنجارة والألمنيوم", pct: 0.25, color: "#f59e0b" },
+        { name: "الدهان والتشطيبات النهائية", pct: 0.15, co
